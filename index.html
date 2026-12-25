@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qirol Harbiy Kengashi — War Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== HEADER: royal banner ===== -->
+  <header class="banner">
+    <span class="banner__crest" aria-hidden="true">♛</span>
+    <div>
+      <h1 class="banner__title">Qirol Harbiy Kengashi</h1>
+      <p class="banner__sub">Qal'ani himoya qil, Janobi Oliylari</p>
+    </div>
+    <span class="banner__crest" aria-hidden="true">♛</span>
+  </header>
+
+  <main class="war-room">
+
+    <!-- ===== LEFT: dashboard (royal decree) ===== -->
+    <aside class="panel decree" id="dashboard">
+      <h2 class="panel__title">Qirollik Farmoni</h2>
+
+      <!-- Knight order selection. data-model = hook for your real ML models later -->
+      <fieldset class="orders">
+        <legend>Ritsarlar Ordenini tanla</legend>
+
+        <label class="order-card">
+          <input type="radio" name="order" value="lancers" data-model="logistic_regression" checked>
+          <span class="order-card__body">
+            <span class="order-card__icon">🛡️</span>
+            <strong>Temir Qalqonlar</strong>
+            <small>Sekin, ishonchli, qat'iy</small>
+          </span>
+        </label>
+
+        <label class="order-card">
+          <input type="radio" name="order" value="archers" data-model="decision_tree">
+          <span class="order-card__body">
+            <span class="order-card__icon">🏹</span>
+            <strong>Qizil Kamonchilar</strong>
+            <small>Tez, lekin xatoga moyil</small>
+          </span>
+        </label>
+
+        <label class="order-card">
+          <input type="radio" name="order" value="paladins" data-model="random_forest">
+          <span class="order-card__body">
+            <span class="order-card__icon">⚔️</span>
+            <strong>Oltin Paladinlar</strong>
+            <small>Kuchli, qimmat, sabrli</small>
+          </span>
+        </label>
+      </fieldset>
+
+      <!-- Sliders -->
+      <div class="field">
+        <label for="troops">Askarlar soni <output id="troopsOut" class="rune">50</output></label>
+        <input type="range" id="troops" min="10" max="200" value="50" step="5">
+      </div>
+
+      <div class="field">
+        <label for="training">O'qitish muddati (kun) <output id="trainingOut" class="rune">30</output></label>
+        <input type="range" id="training" min="1" max="100" value="30">
+      </div>
+
+      <!-- Stat shields (filled by JS via --value: 0..100) -->
+      <div class="shields" aria-label="Ordenning xususiyatlari">
+        <div class="shield" id="shieldAccuracy" style="--value:80"><span>Aniqlik</span><b>80%</b></div>
+        <div class="shield" id="shieldSpeed"    style="--value:55"><span>Tezlik</span><b>55%</b></div>
+        <div class="shield" id="shieldEndure"   style="--value:70"><span>Chidam</span><b>70%</b></div>
+      </div>
+
+      <button class="btn-royal" id="btnStart" type="button">⚔ Jangni boshla!</button>
+    </aside>
+
+    <!-- ===== CENTER: battlefield ===== -->
+    <section class="panel battlefield" id="battlefield">
+      <h2 class="panel__title">Jang Maydoni</h2>
+
+      <div class="map">
+        <div class="map__castle" aria-hidden="true">
+          <span class="tower"></span><span class="wall"></span><span class="tower"></span>
+        </div>
+
+        <!-- Canvas: draw arrows / targets / hits here -->
+        <canvas id="battleCanvas" width="800" height="420"></canvas>
+
+        <div class="torch torch--l" aria-hidden="true"></div>
+        <div class="torch torch--r" aria-hidden="true"></div>
+      </div>
+
+      <!-- Sword progress bar (blade fill = --value) -->
+      <div class="sword" id="swordProgress" style="--value:0" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="sword__hilt"></span>
+        <span class="sword__blade"><i class="sword__fill"></i></span>
+      </div>
+
+      <ul class="log" id="battleLog">
+        <li>Kengash yig'ildi. Buyruq kutilmoqda…</li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- ===== ROYAL REPORT: wax-sealed letter (modal) ===== -->
+  <div class="overlay" id="reportOverlay" hidden>
+    <article class="letter" role="dialog" aria-labelledby="letterTitle">
+      <h2 id="letterTitle">Qirollik Hisoboti</h2>
+      <p class="letter__intro">Hurmatli Janobi Oliylari, jang yakunlandi…</p>
+
+      <dl class="letter__stats">
+        <div><dt>Aniqlik</dt><dd id="repAccuracy">—</dd></div>
+        <div><dt>Precision</dt><dd id="repPrecision">—</dd></div>
+        <div><dt>G'alaba ulushi</dt><dd id="repWinRate">—</dd></div>
+      </dl>
+
+      <p class="letter__story" id="repStory">Hikoya shu yerda paydo bo'ladi.</p>
+
+      <div class="wax-seal" aria-hidden="true">♛</div>
+      <button class="btn-royal btn-royal--small" id="btnCloseReport" type="button">Muhrni yop</button>
+    </article>
+  </div>
+
+  <footer class="footer">Qirol uchun, qirollik uchun · v0.1</footer>
+
+  <script>
+    /* ---- Minimal wiring (replace with modular JS later) ----
+       Hooks for your ML results: input[name=order][data-model], .shield style --value,
+       #swordProgress --value, #reportOverlay (remove `hidden` to show). */
+    const $ = (s) => document.querySelector(s);
+    [['troops', 'troopsOut'], ['training', 'trainingOut']].forEach(([i, o]) => {
+      const el = $('#' + i);
+      el.addEventListener('input', () => $('#' + o).textContent = el.value);
+    });
+    $('#btnCloseReport').addEventListener('click', () => $('#reportOverlay').hidden = true);
+  </script>
+  <script src="battle.js"></script>
+</body>
+</html>
